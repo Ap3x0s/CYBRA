@@ -214,7 +214,7 @@ frontend:secrets:
     entrypoint: [""]
   needs: [frontend:lint]
   script:
-    - gitleaks detect --source="$CI_PROJECT_DIR" --no-git --redact --verbose
+    - gitleaks detect --source="$CI_PROJECT_DIR" --no-git --redact --verbose --config="$CI_PROJECT_DIR/.gitleaks.toml"
   allow_failure: false
 
 # Этап 7 — IaC. Для фронта особенно важен nginx.conf: ошибка в нём не

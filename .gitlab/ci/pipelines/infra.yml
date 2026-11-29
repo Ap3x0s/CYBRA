@@ -160,7 +160,7 @@ infra:secrets:
     entrypoint: [""]
   needs: [infra:validate]
   script:
-    - gitleaks detect --source="$INFRA_DIR" --no-git --redact --verbose
+    - gitleaks detect --source="$INFRA_DIR" --no-git --redact --verbose --config="$CI_PROJECT_DIR/.gitleaks.toml"
   allow_failure: false
 
 # Этап 7 — IaC scan: полная проверка compose, inventory, releases.
