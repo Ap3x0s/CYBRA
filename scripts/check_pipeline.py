@@ -41,6 +41,26 @@ def main() -> int:
             and isinstance(body, dict) and 'stage' in body}
     templates = {name for name in data if name.startswith('.')}
 
+    # Шаблоны подключаются не только в этом файле, но и через include:
+    # `.python`, `.kaniko` и прочие лежат в .gitlab/ci/templates/.
+    # Без этого проверка ругалась на каждый job, который их использует, —
+    # то есть на исправном конфиге. Ровно так она и сработала, когда
+    # родительский файл стал диспетчером, а работа переехала в дочерние.
+    for include in data.get('include') or []:
+        path = include.get('local') if isinstance(include, dict) else None
+        if not path:
+            continue
+        included = ROOT / path.lstrip('/')
+        if not included.exists():
+            continue
+        try:
+            included_data = yaml.safe_load(included.read_text(encoding='utf-8'))
+        except yaml.YAMLError:
+            continue
+        if isinstance(included_data, dict):
+            templates.update(
+                name for name in included_data if name.startswith('.'))
+
     problems: list[str] = []
 
     for name, body in jobs.items():

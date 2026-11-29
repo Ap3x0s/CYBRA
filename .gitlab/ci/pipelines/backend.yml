@@ -162,7 +162,7 @@ backend:secrets:
     entrypoint: [""]
   needs: [backend:lint]
   script:
-    - gitleaks detect --source="$CI_PROJECT_DIR" --no-git --redact --verbose
+    - gitleaks detect --source="$CI_PROJECT_DIR" --no-git --redact --verbose --config="$CI_PROJECT_DIR/.gitleaks.toml"
   allow_failure: false
 
 # Этап 7 — IaC / CI scan. Проверяем то, что не покрыто линтерами кода:
@@ -241,6 +241,11 @@ backend:sbom:
     - apk add --no-cache curl
     - curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
   allow_failure: true
+  # Путь к отчётам. У frontend:sbom эта переменная была, здесь — нет:
+  # job падал с «mkdir: can't create directory ''», потому что переменная
+  # пустая. Подключаем шаблон, а не дублируем строку — иначе значения
+  # разойдутся при правке.
+  extends: .security-reports
   script:
     - mkdir -p "$SECURITY_REPORTS"
     - |
