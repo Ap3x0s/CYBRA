@@ -181,6 +181,41 @@ services:
     networks:
       - sso
 
+  # ------------------------------------------------------------------
+  # Выдача прав администратора realm cybra пользователю из каталога.
+  #
+  # Зачем отдельный сервис: по умолчанию консоль Keycloak открывается в
+  # realm master — том, где живёт admin. Наши пользователи лежат в realm
+  # cybra, поэтому приходилось каждый раз переключать realm руками. Войти
+  # в консоль сразу в cybra можно по адресу /admin/cybra/console/, но
+  # только если там есть хоть один администратор — а его нет: petrova
+  # приходит из LDAP, и права такие пользователи получают в базе
+  # Keycloak, не в каталоге.
+  #
+  # Почему одноразовый запуск, а не сервис: он делает одну операцию и
+  # завершается. `restart: no` — чтобы не крутился вхолостую.
+  # ------------------------------------------------------------------
+  keycloak-grant-admin:
+    image: python:3.12-alpine
+    container_name: cybra-keycloak-grant
+    command:
+      - python
+      - /repo/scripts/keycloak_grant_realm_admin.py
+      - petrova
+    environment:
+      CYBRA_KEYCLOAK_URL: http://keycloak:8080
+      CYBRA_KEYCLOAK_REALM: cybra
+      CYBRA_KEYCLOAK_ADMIN: admin
+      CYBRA_KEYCLOAK_ADMIN_PASSWORD: admin
+    volumes:
+      - ../..:/repo:ro
+    working_dir: /repo
+    depends_on:
+      - keycloak
+    networks:
+      - sso
+    restart: "no"
+
 networks:
   sso:
     driver: bridge
