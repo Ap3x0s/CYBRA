@@ -15,10 +15,54 @@
 # на машине с интернетом
 docker pull ap3x0/cybra-backend:latest
 docker pull ap3x0/cybra-frontend:latest
-docker save ap3x0/cybra-backend ap3x0/cybra-frontend -o cybra-images.tar
+docker save ap3x0/cybra-backend:latest ap3x0/cybra-frontend:latest \
+  -o cybra-images.tar
 
 # на изолированном хосте
 docker load -i cybra-images.tar
+```
+
+**Почему тег выписан явно.** `docker save` с голым именем
+(`ap3x0/cybra-frontend`) сохраняет **все** теги этого репозитория: проверено —
+архив вышел на 50 МБ, а `docker load` отчитался о четырёх тегах. С явным тегом
+(`ap3x0/cybra-frontend:32c17ce`) в архив идёт только он: 29 МБ, один тег.
+
+Обе формы рабочие, поэтому это вопрос не правильности, а размера и
+однозначности. На изолированном носителе каждый мегабайт на счету, а архив с
+четырьмя образами делает «что именно мы привезли» неоднозначным. Пишите тег
+явно.
+
+**То же касается `latest`.** Если в `infra/releases/*.yml` зафиксирован digest,
+сохранять надо **тот же** образ, иначе на стенд уедет не то, что проверено.
+
+### Обновить уже развёрнутый стенд
+
+Порядок важен: новый образ нельзя «дополнить», его надо заменить целиком.
+
+```bash
+# на машине с интернетом: взять образы конкретной сборки, а не latest
+docker pull ap3x0/cybra-frontend:32c17ce
+docker save ap3x0/cybra-frontend:32c17ce -o frontend-32c17ce.tar
+
+# на изолированном хосте
+docker load -i frontend-32c17ce.tar
+cd /opt/cybra/<env>
+# в .env подставить новый тег или digest, затем:
+docker compose -p cybra-<env> --env-file .env -f compose.yaml pull
+docker compose -p cybra-<env> --env-file .env -f compose.yaml up -d
+```
+
+**Проверка, что новая версия действительно встала** — не по логу, а по факту:
+
+```bash
+docker compose -p cybra-<env> exec frontend nginx -v
+# ожидание: nginx/1.30.8
+
+docker compose -p cybra-<env> exec frontend apk info -e libxslt
+# ожидание: пусто (пакет удалён)
+
+docker compose -p cybra-<env> exec frontend apk info -e nginx-module-xslt
+# ожидание: пусто
 ```
 
 Оба файла едут на одном носителе вместе с bundle. Keycloak, если стенд

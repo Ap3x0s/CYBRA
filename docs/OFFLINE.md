@@ -15,10 +15,56 @@ are **two** images — backend and frontend:
 # on a machine with internet
 docker pull ap3x0/cybra-backend:latest
 docker pull ap3x0/cybra-frontend:latest
-docker save ap3x0/cybra-backend ap3x0/cybra-frontend -o cybra-images.tar
+docker save ap3x0/cybra-backend:latest ap3x0/cybra-frontend:latest \
+  -o cybra-images.tar
 
 # on the air-gapped host
 docker load -i cybra-images.tar
+```
+
+**Why the tag is spelled out.** `docker save` with a bare name (`ap3x0/cybra-frontend`)
+stores **every** tag of that repository: verified — the tar came out at 50 MB
+and `docker load` reported four tags. With an explicit tag
+(`ap3x0/cybra-frontend:32c17ce`) only that one image goes in: 29 MB, one tag.
+
+Both forms work, so this is not a correctness issue but a size and clarity one.
+On an air-gapped medium every megabyte counts, and a tar with four images makes
+"what exactly did we deliver" ambiguous. Write the tag explicitly.
+
+**This applies to `latest` too.** If `infra/releases/*.yml` pins a digest, save
+**that** image, otherwise the stand receives something other than what was
+verified.
+
+### Updating a stand that is already deployed
+
+The order matters: a new image cannot be "topped up", it must be replaced as a
+whole.
+
+```bash
+# on a machine with internet: take the images of a specific build, not latest
+docker pull ap3x0/cybra-frontend:32c17ce
+docker save ap3x0/cybra-frontend:32c17ce -o frontend-32c17ce.tar
+
+# on the air-gapped host
+docker load -i frontend-32c17ce.tar
+cd /opt/cybra/<env>
+# put the new tag or digest into .env, then:
+docker compose -p cybra-<env> --env-file .env -f compose.yaml pull
+docker compose -p cybra-<env> --env-file .env -f compose.yaml up -d
+```
+
+**Verify that the new version actually took effect** — from the container, not
+from the log:
+
+```bash
+docker compose -p cybra-<env> exec frontend nginx -v
+# expect: nginx/1.30.8
+
+docker compose -p cybra-<env> exec frontend apk info -e libxslt
+# expect: empty (package removed)
+
+docker compose -p cybra-<env> exec frontend apk info -e nginx-module-xslt
+# expect: empty
 ```
 
 Both tars go on the same medium as the bundle. Keycloak, if the stand uses
