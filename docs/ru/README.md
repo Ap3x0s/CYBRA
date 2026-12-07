@@ -14,6 +14,7 @@
 | [DATA_SOURCES.md](DATA_SOURCES.md) | Источники данных и их лицензии |
 | [VALIDATION-CYBRA.md](VALIDATION-CYBRA.md) | Что проверено, а что нет |
 | [VALIDATION.md](VALIDATION.md) | Валидация на реальных моделях |
+| [IMAGE-SCAN.md](IMAGE-SCAN.md) | Сканирование образов: что было реально, что исправлено, что недостижимо |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Доставка и развёртывание: CI/CD, образ, окружение, состояние |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Два микросервиса: граница, прокси nginx, два пайплайна, инфра |
 | [SSO.md](SSO.md) | Корпоративный вход через OpenID Connect: Keycloak, LDAP, что проверяется |
