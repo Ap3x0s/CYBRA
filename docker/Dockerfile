@@ -31,9 +31,23 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /app
 
 # Минимальные системные зависимости: корневые сертификаты для корпоративных
-# эндпоинтов и curl для healthcheck.
+# эндпоинтов.
+#
+# curl здесь БОЛЬШЕ НЕ СТАВИТСЯ, и это ответ на замечание сканера по
+# CVE-2026-11856: curl тянул за собой libcurl, а проверка «не переиспользует
+# ли приложение один handle libcurl с Digest-аутентификацией между разными
+# origin» требует разбора агрегата. Приложение libcurl не использует вообще —
+# HTTP идёт через httpx/urllib на Python. Единственным потребителем был
+# HEALTHCHECK ниже.
+#
+# Теперь libcurl в образе ОТСУТСТВУЕТ, и вопрос закрывается отсутствием
+# компонента, а не рассуждением о том, как он используется. Проверка:
+#   docker run --rm <образ> dpkg -l | grep -c libcurl   →  0
+#
+# Цена: `docker exec … curl` для отладки больше недоступен. Взамен есть
+# `python -m http.client` и веб-интерфейс приложения.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl \
+ && apt-get install -y --no-install-recommends ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
 # Зависимости ставим ДО копирования исходников, и только по pyproject.toml.
@@ -75,7 +89,11 @@ USER cybra
 VOLUME ["/data"]
 EXPOSE 8000
 
+# Healthcheck без curl — его в образе больше нет. Используем стандартную
+# библиотеку Python: тот же запрос к тому же адресу, ноль внешних зависимостей.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD curl -fsS http://127.0.0.1:8000/api/v1/health || exit 1
+  CMD python -c "import sys,urllib.request;\
+sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health',\
+timeout=4).status == 200 else 1)" || exit 1
 
 CMD ["python", "-m", "cybra", "--host", "0.0.0.0"]

@@ -14,6 +14,7 @@ maintained in parallel.
 | [DATA_SOURCES.md](DATA_SOURCES.md) | Data sources and their licences |
 | [VALIDATION-CYBRA.md](VALIDATION-CYBRA.md) | What is verified and what is not |
 | [VALIDATION.md](VALIDATION.md) | Validation against real models |
+| [IMAGE-SCAN.md](IMAGE-SCAN.md) | Image scan findings: what was real, what was fixed, what is not reachable |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Delivery and deployment: CI/CD, image, environment, state |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Two microservices: boundary, nginx proxy, two pipelines, infra |
 | [SSO.md](SSO.md) | Corporate sign-in via OpenID Connect: Keycloak, LDAP, what is verified |

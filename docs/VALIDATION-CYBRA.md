@@ -25,14 +25,11 @@ remained unverified. It exists so that the report to the lead does not present w
 | Dataset versioning | browser, e2e | editing a case → a new version with a parent |
 | All UI screens | Playwright + screenshots | 9 screens, no errors in the console |
 | Dockerfile | static check | COPY sources, USER, HEALTHCHECK |
+| **Docker image build** | `docker build`, both images | **built and run**: backend and frontend start, healthcheck `healthy` |
+| **Image scan findings** | `docker run` + `apk`/`dpkg` | nginx 1.30.8, XSLT removed, `libcurl` absent — see [IMAGE-SCAN.md](IMAGE-SCAN.md) |
 | CI | GitHub Actions | tests and linter on push and PR |
 
 ## Not verified
-
-**Docker image build.** Docker Desktop on the development machine does not bring up
-the engine: `com.docker.service` is in the Stopped state, `docker ps` returns 500 via
-the API. The Dockerfile has been checked statically and is included in CI, where the build and the smoke test
-will run on a clean runner.
 
 **Official leaderboard scores.** HarmBench and JailbreakBench use the official data,
 but not their own stock classifiers and attack optimizers.
