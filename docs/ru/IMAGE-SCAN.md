@@ -190,21 +190,66 @@ Python. Браузера в рантайме нет.
 
 ## Проверено после правок
 
+## Проверено после правок
+
+Оба образа собраны из исправленных Dockerfile, запущены и проверены.
+
 ```
-docker build -t cybra-frontend:scan-test frontend/
-docker build -f docker/Dockerfile -t cybra-backend:scan-test .
-
-# frontend
-docker run --rm cybra-frontend:scan-test nginx -v          # nginx/1.30.8
-docker run --rm cybra-frontend:scan-test apk info -e libxslt  # отсутствует
-docker run --rm cybra-frontend:scan-test nginx -t          # ok
-docker run -d --name t -p 18080:8080 cybra-frontend:scan-test
-# /healthz → ok, SPA отдаётся
-
-# backend
-docker run --rm cybra-backend:scan-test dpkg -l | grep -c curl   # 0
-docker run -d --name b cybra-backend:scan-test
-docker inspect --format '{{.State.Health.Status}}' b             # healthy
+docker build -t cybra-frontend:local frontend/
+docker build -f docker/Dockerfile -t cybra-backend:local .
 ```
 
-Оба образа собираются, поднимаются и проходят healthcheck.
+### Frontend
+
+| Требование | Проверка | Результат |
+|---|---|---|
+| nginx 1.30.8+ | `nginx -v` | **nginx/1.30.8** |
+| libxslt убран | `apk info -e libxslt` | отсутствует |
+| модуль XSLT убран | `apk info -e nginx-module-xslt` | отсутствует |
+| `.so` модуля убран | `ls /usr/lib/nginx/modules/*xslt*` | отсутствует |
+| конфиг цел | `nginx -t` | ok |
+
+### Backend
+
+| Требование | Проверка | Результат |
+|---|---|---|
+| libcurl раскрыт или убран | `dpkg -l \| grep -c curl` | **0** |
+| версия OpenSSL раскрыта | `dpkg-query -W libssl3t64` | **3.5.9-1~deb13u1** |
+| apt (CVE-2026-109518) | `dpkg-query -W apt` | **3.0.4**, исправление есть |
+
+### HTTP/2 — проверено запуском, а не только чтением конфига
+
+Статический разбор говорил, что `http2` нет. Это подтверждено на живой паре
+контейнеров в одной сети, причём `curl` просил HTTP/2 явно:
+
+| Тест | Команда | Результат |
+|---|---|---|
+| согласование | `curl --http2` | **HTTP/1.1** — сервер остался на 1.1 |
+| заголовок `Upgrade: h2c` | `curl -H 'Upgrade: h2c'` | `HTTP/1.1 200 OK`, апгрейда нет |
+| принудительно, prior knowledge | `curl --http2-prior-knowledge` | **код 000** — соединение отвергнуто |
+| конфиг | `grep -c http2` | **0** |
+
+Сервер не говорит по HTTP/2, а принуждение к нему падает. CVE-2026-123007
+требует пути исполнения HTTP/2, которого здесь нет.
+
+### rewrite — проверено
+
+```
+docker exec h2-frontend grep -c rewrite /etc/nginx/conf.d/cybra.conf   # 0
+```
+
+Обработку путей тоже прогнали вживую: ошибка в rewrite проявилась бы
+неверным путём. `/api/v1/health` через прокси вернул **200**, `/runs/123`
+(SPA-fallback) — **200**. Маршрутизация идёт через `try_files`, который в
+rewrite-фазу не заходит.
+
+### Прокси работает после всех изменений
+
+```
+curl http://h2-frontend:8080/api/v1/health   → 200
+curl http://h2-frontend:8080/runs/123        → 200
+```
+
+Это важнее любой отдельной проверки пакета: образ пересобирался дважды
+(подъём nginx, удаление XSLT), и два сервиса по-прежнему разговаривают.
+

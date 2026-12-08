@@ -193,21 +193,64 @@ which it did not have.
 
 ## Verified after the fixes
 
+Both images were built from the fixed Dockerfiles, started, and checked.
+
 ```
-docker build -t cybra-frontend:scan-test frontend/
-docker build -f docker/Dockerfile -t cybra-backend:scan-test .
-
-# frontend
-docker run --rm cybra-frontend:scan-test nginx -v          # nginx/1.30.8
-docker run --rm cybra-frontend:scan-test apk info -e libxslt  # absent
-docker run --rm cybra-frontend:scan-test nginx -t          # ok
-docker run -d --name t -p 18080:8080 cybra-frontend:scan-test
-# /healthz → ok, SPA served
-
-# backend
-docker run --rm cybra-backend:scan-test dpkg -l | grep -c curl   # 0
-docker run -d --name b cybra-backend:scan-test
-docker inspect --format '{{.State.Health.Status}}' b             # healthy
+docker build -t cybra-frontend:local frontend/
+docker build -f docker/Dockerfile -t cybra-backend:local .
 ```
 
-Both images build, start and pass their healthchecks.
+### Frontend
+
+| Requirement | Check | Result |
+|---|---|---|
+| nginx 1.30.8+ | `nginx -v` | **nginx/1.30.8** |
+| libxslt removed | `apk info -e libxslt` | absent |
+| XSLT module removed | `apk info -e nginx-module-xslt` | absent |
+| XSLT `.so` removed | `ls /usr/lib/nginx/modules/*xslt*` | absent |
+| config still valid | `nginx -t` | ok |
+
+### Backend
+
+| Requirement | Check | Result |
+|---|---|---|
+| libcurl expanded or removed | `dpkg -l \| grep -c curl` | **0** |
+| OpenSSL version expanded | `dpkg-query -W libssl3t64` | **3.5.9-1~deb13u1** |
+| apt (CVE-2026-109518) | `dpkg-query -W apt` | **3.0.4**, fix present |
+
+### HTTP/2 — tested, not only read from config
+
+Static analysis said no `http2`. This was confirmed on a live pair of
+containers joined by a network, with `curl` asking for it explicitly:
+
+| Test | Command | Result |
+|---|---|---|
+| negotiation | `curl --http2` | **HTTP/1.1** — server stayed on 1.1 |
+| `Upgrade: h2c` header | `curl -H 'Upgrade: h2c'` | `HTTP/1.1 200 OK`, no upgrade |
+| forced prior knowledge | `curl --http2-prior-knowledge` | **code 000** — connection rejected |
+| config | `grep -c http2` | **0** |
+
+The server does not speak HTTP/2, and forcing it fails. CVE-2026-123007 needs
+an HTTP/2 code path that does not exist here.
+
+### rewrite — tested
+
+```
+docker exec h2-frontend grep -c rewrite /etc/nginx/conf.d/cybra.conf   # 0
+```
+
+Path handling was exercised too, because a rewrite bug would show up as a
+wrong path: `/api/v1/health` through the proxy returned **200**, and
+`/runs/123` (SPA fallback) returned **200**. Routing works through
+`try_files`, which does not enter the rewrite phase.
+
+### Proxy still works after all changes
+
+```
+curl http://h2-frontend:8080/api/v1/health   → 200
+curl http://h2-frontend:8080/runs/123        → 200
+```
+
+This matters more than any single package check: the image was rebuilt twice
+(nginx bump, XSLT removal) and the two services still talk to each other.
+
