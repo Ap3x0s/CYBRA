@@ -23,6 +23,7 @@
       - env_config.cybra_env is defined
       - env_config.backend_upstream is defined
       - env_config.frontend_port is defined
+      - env_config.https_port is defined
     fail_msg: "Не удалось прочитать configurations/environments/{{ target_env }}.yml"
     quiet: true
 
@@ -72,6 +73,10 @@
       BACKEND_IMAGE={{ backend_image }}
       FRONTEND_IMAGE={{ frontend_image }}
       FRONTEND_PORT={{ env_config.frontend_port }}
+      HTTPS_PORT={{ env_config.https_port }}
+      CYBRA_TLS_ENABLED={{ env_config.cybra_tls_enabled }}
+      CYBRA_FORCE_HTTPS={{ env_config.cybra_force_https }}
+      CYBRA_TLS_DIR={{ cybra_tls_dir | default(deploy_root + '/tls') }}
       POSTGRES_PASSWORD={{ postgres_password | default('') }}
   no_log: true
 
@@ -168,6 +173,27 @@
   until: "'<div id=\"root\">' in frontend_health.content"
   retries: 15
   delay: 2
+  # При CYBRA_FORCE_HTTPS=1 порт 8080 отдаёт редирект, а не SPA. Это не
+  # поломка, поэтому проверка на 8080 в таком режиме неприменима — SPA
+  # проверяется ниже по https.
+  when: env_config.cybra_force_https | string != '1'
+
+- name: Проверить, что TLS отвечает и SPA отдаётся по https
+  ansible.builtin.uri:
+    url: "https://127.0.0.1:{{ env_config.https_port }}/"
+    status_code: 200
+    return_content: true
+    # Сертификат может быть самоподписанным: у заказчика на стенде это
+    # норма. Проверяем доступность и содержимое, а не доверие цепочке —
+    # за доверие отвечает тот, кто выдал сертификат, и это не деплой.
+    validate_certs: false
+  register: tls_health
+  until: "'<div id=\"root\">' in tls_health.content"
+  retries: 15
+  delay: 2
+  when: >-
+    (env_config.cybra_tls_enabled | string) != '0' and
+    ((deploy_root ~ '/tls/fullchain.pem') is file)
 
 - name: Проверить, что nginx проксирует API на бэкенд
   ansible.builtin.uri:

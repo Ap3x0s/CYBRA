@@ -37,3 +37,9 @@ cybra_database_url: ""
 # падать по OOM, а не по делу.
 backend_memory: "2g"
 frontend_memory: "128m"
+
+# TLS на dev обычно не нужен: сертификата нет, стенд по http.
+# Включится сам, если положить сертификаты в infra/tls.
+https_port: 8443
+cybra_tls_enabled: auto
+cybra_force_https: "0"

@@ -136,12 +136,38 @@ def check_frontend_dockerfile() -> None:
         checks.append('frontend/Dockerfile: Node → nginx, без Python')
 
 
+def _nginx_text() -> tuple[str, str]:
+    """Склеить действующий конфиг nginx из всех его файлов.
+
+    Зачем не только nginx.conf: логика проксирования и SPA-fallback
+    вынесена в snippets, потому что один и тот же набор директив нужен и
+    HTTP-серверу, и TLS-серверу. Проверка, читающая только nginx.conf,
+    перестаёт видеть proxy_pass и try_files — и падает на исправном
+    конфиге. Ровно это и произошло при добавлении TLS.
+
+    Возвращает (полный текст, текст без комментариев).
+    """
+    files = [
+        ROOT / 'frontend' / 'nginx.conf',
+        *sorted((ROOT / 'frontend' / 'snippets').glob('*.conf')),
+        *sorted((ROOT / 'frontend' / 'templates').glob('*.conf')),
+    ]
+    parts = [p.read_text(encoding='utf-8') for p in files if p.exists()]
+    text = '\n'.join(parts)
+    active = '\n'.join(
+        line for line in text.splitlines()
+        if not line.strip().startswith('#'))
+    return text, active
+
+
 def check_nginx_proxies_api() -> None:
     """nginx обязан проксировать /api — иначе SPA не работает."""
     path = ROOT / 'frontend' / 'nginx.conf'
     if not path.exists():
         return
-    text = path.read_text(encoding='utf-8')
+
+    text, active = _nginx_text()
+
     if 'proxy_pass' not in text:
         problems.append('frontend/nginx.conf не проксирует /api — SPA не '
                         'сможет обратиться к бэкенду')
@@ -156,10 +182,6 @@ def check_nginx_proxies_api() -> None:
     #
     # Проверяем только действующие директивы, не комментарии: в комментарии
     # старая форма приведена как объяснение, почему от неё отказались.
-    active = '\n'.join(
-        line for line in text.splitlines()
-        if not line.strip().startswith('#'))
-
     if re.search(r'proxy_pass\s+http://backend:\d+', active):
         problems.append('nginx.conf: proxy_pass с прямым именем хоста — '
                         'имя разрешается один раз, nginx -t не пройдёт без '

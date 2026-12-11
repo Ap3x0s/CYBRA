@@ -100,6 +100,71 @@
     - "{{ deploy_root }}"
     - "{{ config_dir }}"
     - "{{ deploy_root }}/releases"
+    - "{{ deploy_root }}/tls"
+
+# --- Сертификаты TLS ------------------------------------------------
+# Каталог создаётся всегда, даже если TLS не нужен: compose монтирует
+# его в фронтенд, и отсутствующий путь Docker создал бы сам — от root и
+# с правами, которые контейнеру не дадут даже прочитать список файлов.
+#
+# Проверки ниже не падают при отсутствии сертификатов: стенд без TLS
+# законен (dev, CI, случай за прокси заказчика). Они ловят другое —
+# «сертификат положили, но он битый или лежит без ключа», причём ДО
+# деплоя, а не на старте контейнера, где ошибка выглядит как рестарт-цикл
+# с невнятной причиной.
+#
+# Про env_config: его читает роль deploy_compose, а preflight идёт
+# раньше. Поэтому решение «включён ли TLS» здесь принимается по факту
+# наличия файлов, а не по переменной окружения. Это не хуже: флаг
+# CYBRA_TLS_ENABLED=0 всё равно проверяется в точке входа образа.
+
+- name: Проверить наличие файлов сертификата
+  ansible.builtin.stat:
+    path: "{{ deploy_root }}/tls/{{ item }}"
+  loop:
+    - fullchain.pem
+    - privkey.pem
+  register: tls_files
+
+- name: Убедиться, что сертификат и ключ лежат вместе
+  ansible.builtin.assert:
+    that:
+      - tls_present | length in [0, 2]
+    fail_msg: >-
+      В {{ deploy_root }}/tls найден только один файл из двух.
+      Нужны оба: fullchain.pem и privkey.pem. Один без другого означает,
+      что nginx не стартует с «cannot load certificate».
+    quiet: true
+  vars:
+    tls_present: >-
+      {{ tls_files.results | selectattr('stat.exists') | list }}
+
+- name: Проверить срок действия сертификата
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -noout
+      - -checkend
+      - "0"
+      - -in
+      - "{{ deploy_root }}/tls/fullchain.pem"
+  register: tls_expiry
+  changed_when: false
+  failed_when: false
+  when: tls_files.results | selectattr('stat.exists') | list | length == 2
+
+- name: Сообщить, если сертификат просрочен
+  ansible.builtin.fail:
+    msg: >-
+      Сертификат {{ deploy_root }}/tls/fullchain.pem истёк. Браузер
+      откажется с ним работать, а healthcheck этого не покажет: контейнер
+      при истёкшем сертификате остаётся healthy, потому что /healthz
+      отдаётся по http. Замените сертификат до деплоя.
+  when:
+    - tls_expiry is not skipped
+    - tls_expiry.rc is defined
+    - tls_expiry.rc != 0
 
 # --- Секреты --------------------------------------------------------
 # Проверяем ДО рендера: если секрет не пришёл, лучше упасть здесь, чем

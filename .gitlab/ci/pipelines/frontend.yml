@@ -248,6 +248,53 @@ frontend:iac:
       echo "  скобок открыто: $opens, закрыто: $closes"
       test "$opens" -eq "$closes"
     - |
+      echo "--- TLS: шаблоны и точка входа ---"
+      fail=0
+      for f in templates/tls.conf templates/tls-redirect.conf \
+               snippets/server-common.conf snippets/security-headers.conf \
+               snippets/hsts-map.conf docker-entrypoint.d/40-cybra-tls.sh; do
+        if [ -f "$FRONTEND_DIR/$f" ]; then
+          echo "  ok   $f"
+        else
+          echo "  FAIL отсутствует: $f"; fail=1
+        fi
+      done
+      # 443 должен быть объявлен, иначе порт в compose публикуется впустую.
+      grep -q 'listen 443 ssl' "$FRONTEND_DIR/templates/tls.conf" \
+        || { echo "  FAIL в tls.conf нет listen 443 ssl"; fail=1; }
+      grep -q 'EXPOSE 8080 443' "$FRONTEND_DIR/Dockerfile" \
+        || { echo "  FAIL в Dockerfile нет EXPOSE 443"; fail=1; }
+      # Точка входа обязана быть исполняемой: иначе TLS молча не включится.
+      test -x "$FRONTEND_DIR/docker-entrypoint.d/40-cybra-tls.sh" \
+        || { echo "  FAIL скрипт точки входа не исполняемый"; fail=1; }
+      [ "$fail" -eq 0 ]
+    - |
+      echo "--- защита от регрессии: уязвимые условия не должны появиться ---"
+      fail=0
+      # HTTP/2: CVE-2026-123007. Проверено запуском — сервер сейчас не
+      # говорит по HTTP/2. Если кто-то включит его, уязвимость станет
+      # достижимой, а сканер этого не увидит (конфигурации у него нет).
+      if grep -rqE 'http2|http3' "$FRONTEND_DIR/nginx.conf" \
+           "$FRONTEND_DIR/templates/"; then
+        echo "  FAIL http2/http3 включён — CVE-2026-123007 станет достижимой"; fail=1
+      else
+        echo "  ok   http2 не включён"
+      fi
+      # rewrite: CVE-2026-42945.
+      if grep -rq 'rewrite' "$FRONTEND_DIR/nginx.conf" \
+           "$FRONTEND_DIR/snippets/" "$FRONTEND_DIR/templates/"; then
+        echo "  FAIL rewrite появился — проверить CVE-2026-42945"; fail=1
+      else
+        echo "  ok   rewrite отсутствует"
+      fi
+      # Версия nginx не ниже 1.30 (требование сканера образа).
+      if grep -qE 'FROM nginx:1\.(3[0-9]|[4-9][0-9])' "$FRONTEND_DIR/Dockerfile"; then
+        echo "  ok   nginx 1.30+"
+      else
+        echo "  FAIL nginx старше 1.30 — сканер образа даст FAIL"; fail=1
+      fi
+      [ "$fail" -eq 0 ]
+    - |
       echo "--- Dockerfile фронта ---"
       grep -q 'FROM node:22-alpine' "$FRONTEND_DIR/Dockerfile"
       grep -q 'FROM nginx' "$FRONTEND_DIR/Dockerfile"

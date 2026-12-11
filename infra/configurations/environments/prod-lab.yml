@@ -31,3 +31,11 @@ cybra_database_url: "postgresql+psycopg://cybra:{{ lookup('env', 'POSTGRES_PASSW
 
 backend_memory: "2g"
 frontend_memory: "128m"
+
+# В prod-lab TLS обязателен: cookie ходят только по https
+# (cybra_cookie_secure: 1), а без TLS вход просто не работает.
+https_port: 443
+cybra_tls_enabled: auto
+# 1 — http перенаправляется на https. Выключается, если снаружи
+# стоит балансировщик заказчика, который терминирует TLS сам.
+cybra_force_https: "1"
