@@ -23,16 +23,17 @@ Two concrete costs of the single image:
 
 | Service | Image | Port | Stack |
 |---|---|---|---|
-| `backend` | `cybra-backend` | 8000 | Python 3.12, FastAPI, uvicorn |
-| `frontend` | `cybra-frontend` | 8080 | Node 22 (build) → nginx (serve) |
+| `backend` | `cybra-backend` | 8000 (internal) | Python 3.12, FastAPI, uvicorn |
+| `frontend` | `cybra-frontend` | 8080 + 443 | Node 22 (build) → nginx (serve, TLS) |
 
 ```
              ┌────────────────────────────────┐
-  browser ──▶│  frontend — nginx :8080        │
+  browser ──▶│  frontend — nginx :8080/:443   │
              │    /        → /usr/share/nginx │
              │    /assets/ → long cache       │
              │    /healthz → 200 ok (nginx)   │
              │    /api/*   → proxy_pass       │──┐
+             │    TLS      → terminated here  │  │
              └────────────────────────────────┘  │
                                                   ▼
                                  ┌──────────────────────────────┐
@@ -43,8 +44,18 @@ Two concrete costs of the single image:
 ```
 
 The backend publishes **no port**. The only way in is through the
-frontend, which proxies `/api`. There is no second open port to forget to
-close, and no way around the proxy.
+frontend, which proxies `/api`. There is no way around the proxy.
+
+The frontend publishes two: 8080 (HTTP) and 443 (HTTPS). **TLS is
+terminated by the frontend itself** — no second nginx, no sidecar in
+front. The frontend *is* nginx; requiring another one just to decrypt
+traffic would mean two proxies, two configs and two failure points for
+something the existing nginx already does.
+
+443 only answers when certificates are mounted; without them the service
+runs HTTP-only and 443 stays closed. See
+[DEPLOYMENT.md](DEPLOYMENT.md#tls-is-part-of-the-frontend).
+
 
 ## Why nginx proxies rather than the browser calling the backend
 
