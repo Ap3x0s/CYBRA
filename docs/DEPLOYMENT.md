@@ -4,8 +4,8 @@
 
 CYBRA ships as **two services** — a backend API and a frontend nginx that
 serves the SPA and proxies `/api`. There is no desktop build and no
-separate reverse proxy: nginx plays that role. See
-[ARCHITECTURE.md](ARCHITECTURE.md) for why the boundary is drawn there.
+separate reverse proxy: nginx plays that role, **including TLS termination**.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for why the boundary is drawn there.
 
 ## What ships
 
@@ -14,11 +14,54 @@ Two container images:
 | Image | Contents | Port |
 |---|---|---|
 | `cybra-backend` | Python 3.12, FastAPI app, run supervisor | 8000 (internal) |
-| `cybra-frontend` | nginx, the built SPA, proxy for `/api` | 8080 (published) |
+| `cybra-frontend` | nginx, the built SPA, proxy for `/api`, **TLS** | 8080 + 443 (published) |
 
-Only the frontend publishes a port. The backend is reachable solely
+Only the frontend publishes ports. The backend is reachable solely
 through the frontend's proxy on the compose network — there is no second
 open port and no way around the proxy.
+
+### TLS is part of the frontend
+
+The frontend **is** nginx, so it terminates TLS itself. No second nginx, no
+sidecar, no separate reverse proxy in front.
+
+TLS is enabled by putting certificates in place — nothing else:
+
+```bash
+mkdir -p infra/tls
+cp fullchain.pem privkey.pem infra/tls/
+
+cd infra
+BACKEND_IMAGE=... FRONTEND_IMAGE=... \
+  docker compose --profile tls up -d
+```
+
+| Without certificates | With certificates |
+|---|---|
+| 8080 serves the app | 8080 serves the app, 443 serves it over TLS |
+| 443 refuses connections | both work |
+
+**Why certificates go through `tls-init` and not a bind mount.** The
+container runs as uid 101 (`nginx`), while a private key on the host is
+almost always `600 root`. Docker preserves the owner, so the key is
+unreadable inside and nginx dies with `cannot load certificate key …
+Permission denied` — checked on a live run. The `tls-init` service copies
+the files into a volume and sets the owner to 101, keeping the host key at
+`600 root`. Weakening host permissions to 644 would expose the key to every
+user, so that was rejected.
+
+**Why the healthcheck stays on HTTP.** `/healthz` on 8080 answers 200 even
+when TLS is on. Liveness must not depend on certificate expiry: an expired
+certificate is an external problem (the browser will complain) while the
+container is fine, and restarting it in a loop helps nobody.
+
+`CYBRA_FORCE_HTTPS=1` makes 8080 redirect to https, **except** `/healthz`.
+It is a separate flag rather than a consequence of TLS: behind a customer's
+load balancer that already terminates TLS, an unconditional redirect would
+produce a loop.
+
+`CYBRA_TLS_ENABLED=0` disables TLS even when certificates are present — for
+that same load-balancer case.
 
 Both images are built by CI from the same commit and referenced by digest
 in `infra/releases/*.yml`.

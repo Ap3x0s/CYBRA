@@ -26,3 +26,8 @@ cybra_database_url: ""
 # здесь должна проявиться, а не остаться незамеченной.
 backend_memory: "2g"
 frontend_memory: "128m"
+
+# stage повторяет схему dev: TLS включается наличием сертификатов.
+https_port: 8444
+cybra_tls_enabled: auto
+cybra_force_https: "0"

@@ -69,6 +69,22 @@ RUN ! apk info -e libxslt >/dev/null 2>&1 \
 RUN rm /etc/nginx/conf.d/default.conf
 
 COPY nginx.conf /etc/nginx/conf.d/cybra.conf
+
+# Общие куски конфигурации. Вынесены в snippets, чтобы HTTP- и
+# TLS-серверы не разъезжались: см. frontend/snippets/server-common.conf.
+COPY snippets/ /etc/nginx/snippets/
+
+# TLS-сервер и редирект — ШАБЛОНЫ, а не действующие конфиги. Их копирует
+# в conf.d точка входа, и только если смонтированы сертификаты.
+# Причина: ssl_certificate проверяется при разборе конфигурации, и без
+# файла nginx не стартует. Стенд без TLS обязан подниматься.
+COPY templates/ /etc/nginx/templates/
+
+# Точка входа, включающая TLS. Запускается до start nginx: скрипты из
+# docker-entrypoint.d выполняются по порядку, 40-* идёт после штатных.
+COPY docker-entrypoint.d/40-cybra-tls.sh /docker-entrypoint.d/40-cybra-tls.sh
+RUN chmod +x /docker-entrypoint.d/40-cybra-tls.sh
+
 COPY --from=build /app/dist /usr/share/nginx/html
 
 # Непривилегированный пользователь. nginx:alpine изначально работает
@@ -100,9 +116,35 @@ RUN sed -i -E 's#^pid\s+.*;#pid /tmp/nginx.pid;#' /etc/nginx/nginx.conf \
  && grep -q 'pid /tmp/nginx.pid;' /etc/nginx/nginx.conf \
  && echo "pid-файл перенесён в /tmp"
 
+# Права на запись там, где точка входа создаёт файлы.
+#
+# Без этого TLS не включится никогда, и это неочевидно: скрипт 40-cybra-tls
+# копирует tls.conf в /etc/nginx/conf.d, а каталог принадлежит root, тогда
+# как контейнер работает от пользователя nginx. Ошибка проявилась бы как
+# «TLS молча не включился» — сертификаты смонтированы, а https не поднялся,
+# и в логе только строка о нехватке прав, которую легко пропустить.
+#
+# Каталог сертификатов создаём заранее и тоже отдаём nginx: если монтировать
+# пустой том, Docker создаст его от root, и скрипт не сможет даже проверить
+# наличие файлов записью.
+RUN mkdir -p /etc/nginx/certs \
+ && chown -R nginx:nginx /etc/nginx/conf.d /etc/nginx/templates /etc/nginx/certs \
+ && chmod -R u+rwX /etc/nginx/conf.d /etc/nginx/templates /etc/nginx/certs
+
+# HSTS-переменная должна попасть в http-контекст, а не в conf.d.
+#
+# conf.d подключается ВНУТРИ server{}, а map там недопустим: nginx падает
+# с `unknown "hsts_header" variable` — проверено. Поэтому вставляем
+# include прямо в http-блок основного конфига, до подстановки temp-путей,
+# чтобы строка осталась на месте при любых правках ниже.
+RUN sed -i 's|^http {|http {\n    include /etc/nginx/snippets/hsts-map.conf;|' \
+      /etc/nginx/nginx.conf \
+ && grep -q 'hsts-map.conf' /etc/nginx/nginx.conf \
+ && echo "HSTS-map подключён в http-контекст"
+
 USER nginx
 
-EXPOSE 8080
+EXPOSE 8080 443
 
 # `nginx -t` здесь СОЗНАТЕЛЬНО не вызывается, и это результат двух проб.
 #
@@ -123,8 +165,16 @@ EXPOSE 8080
 #
 # Проверено локально: с этой правкой kaniko собирает образ до конца.
 
+# Healthcheck ходит по 8080 и НЕ по TLS-порту, даже когда TLS включён.
+#
+# Это решение, а не недосмотр: проверка «жив ли контейнер» не должна
+# зависеть от срока действия сертификата. Истёкший сертификат — проблема
+# снаружи (браузер её покажет), но контейнер при этом работает, и
+# перезапускать его по кругу бессмысленно. Поэтому /healthz на 8080
+# отвечает 200 всегда — и в TLS-режиме тоже (см. tls-redirect.conf).
+#
 # wget есть в alpine из коробки; curl — нет, а тащить его ради одной
-# проверки意味着 лишний пакет в образе.
+# проверки значит лишний пакет в образе.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
   CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1
 
