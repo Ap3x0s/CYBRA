@@ -7,8 +7,6 @@
    полосе, но применялся только к списку прогонов.
    ============================================================================= */
 
-.shell { grid-template-columns: 1fr; }
-
 .topbar {
   display: flex;
   align-items: center;
@@ -24,7 +22,7 @@
   box-sizing: border-box;
   background: var(--surface-sidebar);
   border-bottom: 1px solid var(--edge-soft);
-  position: sticky;
+  position: relative;
   top: 0;
   z-index: 20;
   /* Знак выступает за полосу — обрезать его нельзя. */
@@ -61,12 +59,7 @@
   user-select: none;
   -webkit-user-select: none;
 }
-/* Класс .brand-logo, а НЕ .brand-mark: последний описан в styles.css как
-   заглушка-монограмм (янтарная подложка, рамка, скругление). Из-за
-   совпадения имени у картинки появлялся янтарный квадрат за эмблемой.
-   Отдельное имя исключает такую коллизию.
-
-   Высота 48px: 50px минус 4% — заказчик просил убавить эмблему на 4-6%,
+/* Высота 48px: 50px минус 4% — заказчик просил убавить эмблему на 4-6%,
    не трогая текст. Шапка зафиксирована на 58px и не растёт; знак по-прежнему
    выше полосы и выходит за её границы сверху и снизу на 5px. Это безопасно:
    фон ассета прозрачный, границей ничего не режется.
@@ -178,6 +171,7 @@
 
 /* --- действия + профиль -------------------------------------------------- */
 .topbar-actions {
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -284,13 +278,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 140px;
-  line-height: 1.2;
-}
-.profile-role {
-  font-size: 9px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted-dim);
   line-height: 1.2;
 }
 .profile-caret { color: var(--muted-dim); flex: 0 0 auto; }
@@ -412,6 +399,7 @@
    линия, отделяющая элемент от общего фона полосы. Прозрачный фон (было в
    прошлой версии) растворял кнопку в шапке. */
 .topbar .lang-btn {
+  display: flex;
   min-width: 58px;
   padding: 0 9px;
   gap: 5px;
@@ -530,7 +518,6 @@
    бренд его усугубляет. Сначала убираем подпись, потом уменьшаем знак,
    затем прячем надпись. */
 @media (max-width: 1240px) {
-  .profile-meta { display: none; }
   .topbar-brand .brand-sub { display: none; }
 }
 
@@ -563,7 +550,6 @@
    приходилось подгонять заново. Теперь левый край считается от края экрана —
    подгонка не нужна ни при какой ширине.
    ============================================================================= */
-.topbar { position: relative; }
 .topbar-center {
   display: flex;
   align-items: center;

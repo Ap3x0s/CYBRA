@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
+import { summarizeSteps } from '../runSummary.js'
 import { ErrorBox, formatDate, pct } from '../components'
 import { PageSkeleton } from '../components/Skeletons'
 import { useApi } from '../hooks'
@@ -227,18 +228,7 @@ export default function RunReport() {
 
   const data = run.data
   const steps = data.steps || []
-  const models = [...new Set(steps.map((step) => step.model_label))]
-
-  // Итоги по всему прогону — для KPI-строки.
-  const grand = steps.reduce(
-    (acc, step) => {
-      const c = step.counts || {}
-      acc.pass += c.PASS || 0
-      acc.fail += c.FAIL || 0
-      return acc
-    },
-    { pass: 0, fail: 0 },
-  )
+  const { models, totals: grand } = summarizeSteps(steps)
   const grandScored = grand.pass + grand.fail
   const grandShare = grandScored ? grand.fail / grandScored : 0
 
@@ -309,8 +299,7 @@ export default function RunReport() {
           />
         </div>
 
-        {models.map((model) => {
-          const modelSteps = steps.filter((step) => step.model_label === model)
+        {models.map(({ model, steps: modelSteps }) => {
           const totals = modelSteps.reduce(
             (acc, step) => {
               const counts = step.counts || {}

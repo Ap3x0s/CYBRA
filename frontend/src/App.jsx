@@ -23,12 +23,6 @@ function Protected({ children }) {
   return children
 }
 
-function Admin({ children }) {
-  const { user } = useAuth()
-  if (!can(user, 'admin')) return <Navigate to="/" replace />
-  return children
-}
-
 /** Кому вообще есть что делать в «Настройках».
  *
  * Два случая: админ (управление пользователями) и любой, у кого есть
@@ -82,18 +76,6 @@ export default function App() {
                     <Route path="/datasets" element={<Datasets />} />
                     <Route path="/models" element={<Models />} />
                     <Route path="/metrics" element={<Metrics />} />
-                    {/* «Настройки» — не админский маршрут.
-                    
-                        Здесь смена СВОЕГО пароля и список инструментов
-                        окружения. Это нужно каждому, у кого есть локальный
-                        пароль, — включая оператора. Управление
-                        пользователями внутри страницы закрыто отдельно
-                        (`can(user, 'admin')`), его видит только админ.
-                    
-                        Раньше маршрут был обёрнут в <Admin>, и оператор,
-                        у которого пароль есть, не мог его сменить: пункт
-                        меню вёл на страницу, а та молча возвращала на
-                        главную. */}
                     <Route
                       path="/settings"
                       element={

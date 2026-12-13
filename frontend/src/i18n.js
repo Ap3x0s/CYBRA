@@ -982,12 +982,6 @@ export const EN = {
 }
 
 export const DICT = { ru: RU, en: EN }
-// api.js переводит тексты ошибок, которые приходят с бэкенда, но не может
-// импортировать этот модуль: он грузится раньше, и ES-цикл ломал
-// `createContext` ниже («createContext is not defined» — падал весь вход в
-// систему). Кладём словарь в глобальный реестр, чтобы клиент брал его во
-// время вызова, когда модуль уже инициализирован.
-globalThis.__CYBRA_DICT__ = DICT
 export const LANGS = [
   { code: 'ru', label: 'Русский', short: 'RU' },
   { code: 'en', label: 'English', short: 'EN' },

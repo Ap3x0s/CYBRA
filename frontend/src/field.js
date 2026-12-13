@@ -357,7 +357,6 @@
         const lin = Math.max(0, 1 - age / LIFE);
         const tail = Math.exp(-age / 3.4);
         const fade = Math.pow(lin, 2.5) * (0.35 + 0.65 * tail);
-        const decay = Math.exp(-age / 2.4);
 
         live.push({
           x: tp.x, y: tp.y,
@@ -453,11 +452,8 @@
 
           // ── волны от кликов: четыре независимых слоя, как в tapsAt() ──
           let vx = 0, vy = 0, push = 0;      // толчок воздуха (xy) + его сила
-          let raise = 0;                     // знаковый подъём (для яркости)
-          let bandMax = 0;                   // яркость гребня 0..1
           let ringMax = 0;                   // свет от дискретных фронтов
           let zone = 0;                      // где волна вообще есть
-          let waveMask = 0;                  // насколько тут вообще волна
           let excite = 0;                    // возбуждение → перебор глифов
           let glowA = 0;                     // вспышка: короткая, τ=1.0
           let glowB = 0;                     // послесветие: длинное, τ=1.2

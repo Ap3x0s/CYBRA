@@ -1,0 +1,42 @@
+# Правила переводов строк.
+#
+# Зачем файл вообще нужен: без него Windows-checkout переводит текстовые
+# файлы в CRLF (core.autocrlf), и shell-скрипты перестают запускаться.
+# Проверено на живом прогоне: frontend/check-nginx.sh в Alpine падал с
+# «set: line 3: illegal option -», потому что строка `set -eu` приходила
+# с CR. В CI (Linux) индекс отдаёт LF, поэтому там пайплайн зелёный —
+# расхождение видно только локально, что и делает ошибку дорогой.
+
+# Shell-скрипты и конфиги nginx — строго LF: CR ломает их исполнение.
+*.sh text eol=lf
+*.conf text eol=lf
+
+# Dockerfile без расширения — тоже LF, иначе строки ломаются у сборщика.
+Dockerfile text eol=lf
+*.dockerfile text eol=lf
+
+# Конфигурация CI, Ansible и данные — LF.
+*.yml text eol=lf
+*.yaml text eol=lf
+*.j2 text eol=lf
+*.json text eol=lf
+*.ldif text eol=lf
+
+# Документация и текст — LF.
+*.md text eol=lf
+*.txt text eol=lf
+
+# Python: LF (ruff и pytest одинаково равнодушны, но единообразие дешевле).
+*.py text eol=lf
+
+# Бинарные файлы не трогаем: git не должен пытаться их нормализовать.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.tar binary

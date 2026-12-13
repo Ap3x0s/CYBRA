@@ -26,10 +26,6 @@
   /* Sidebar takes the grey of the reference's big logo disc (#2a2a2e),
      the cards take its tile colour (#1f1f22). */
   --surface-sidebar: #2a2a2e;
-  /* The shell is not a slab: the column has no fill of its own, so the field
-     runs the full width. Only the controls sit on a surface. */
-  --pill-glass: rgba(255, 255, 255, 0.055);
-  --pill-glass-hover: rgba(255, 255, 255, 0.085);
   --field: #a8a69e;
   --shadow-box: 0 1px 2px rgba(0, 0, 0, 0.08), 0 6px 14px rgba(0, 0, 0, 0.1),
     inset 0 1px 0 rgba(255, 255, 255, 0.045);
@@ -70,9 +66,6 @@
   --danger-surface: #38282b;
   --warn-surface: #362f25;
   --info-surface: #282f38;
-
-  --paper: #f6f3ec;
-  --paper-ink: #1f2328;
 
   /* The reference's tiles are 44px with border-radius 22.5% = 10px, so the
      boxes inherit the same corner radius instead of inventing a larger one. */
@@ -145,7 +138,7 @@ button { font-family: inherit; }
 /* ---------------------------------------------------------------- layout */
 .shell {
   display: grid;
-  grid-template-columns: 232px 1fr;
+  grid-template-columns: 1fr;
   min-height: 100vh;
   /* The field lives behind #root but composites as its own layer (it carries
      a mask-image and contain:paint). Relying on #root's z-index alone left the
@@ -155,30 +148,7 @@ button { font-family: inherit; }
   z-index: 1;
 }
 
-.sidebar {
-  padding: 22px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 26px;
-  position: sticky;
-  top: 0;
-  height: 100vh;
-}
-
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; }
-/* Заглушка-монограмм остаётся для мест, где фирменный знак неуместен
-   (боковое меню на узких экранах). */
-.brand-mark {
-  width: 26px; height: 26px;
-  display: grid; place-items: center;
-  border-radius: 8px;
-  background: var(--accent-surface);
-  border: 1px solid rgba(226, 163, 63, 0.32);
-  color: var(--accent);
-  font-weight: 700; font-size: 13px;
-  font-family: var(--font-mono);
-}
-.brand-name { font-weight: 600; letter-spacing: 0.14em; font-size: 13px; }
 .brand-sub { color: var(--muted-dim); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; }
 
 /* --- фирменный знак на экране входа --------------------------------
@@ -212,27 +182,6 @@ button { font-family: inherit; }
      от низа НАДПИСИ: 19px надпись + 5px зазор. */
   position: absolute; top: 100%; left: 0; margin-top: 5px;
   white-space: nowrap;
-}
-
-.nav { display: flex; flex-direction: column; gap: 2px; }
-.nav a {
-  display: flex; align-items: center; gap: 10px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  color: var(--muted);
-  font-size: 13px;
-  text-decoration: none;
-  transition: background 140ms var(--ease), color 140ms var(--ease);
-}
-.nav a:hover { background: var(--ink-600); color: var(--text); text-decoration: none; }
-.nav a.active { background: var(--ink-600); color: var(--text); }
-.nav a.active::before {
-  content: ''; width: 3px; height: 15px; border-radius: 2px;
-  background: var(--accent); margin-left: -10px; margin-right: 7px;
-}
-.nav-label {
-  font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
-  color: var(--muted-dim); padding: 0 10px; margin-bottom: 6px;
 }
 
 /* Content is centred: equal air left and right. Before, the column was
@@ -401,7 +350,6 @@ table.data tbody tr.clickable { cursor: pointer; }
   flex: 1 1 auto;
   box-sizing: border-box;
 }
-.judge-box { display: grid; gap: 11px; }
 
 /* Код вердикта в цвете светофора: зелёный, жёлтый, красный, серый.
    Рядом всегда стоит текст подписи, поэтому смысл не теряется ни на
@@ -543,8 +491,7 @@ table.data tbody tr.clickable { cursor: pointer; }
    и last-of-type срабатывал не на том элементе — из-за этого список снова
    растягивал страницу до 1829 px. */
 .dataset-field { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 130px; }
-.new-run-params .row .field,
-.new-run-params .field-row > .field { flex: 0 0 auto; }
+.new-run-params .row .field { flex: 0 0 auto; }
 
 /* Шкала уровней под полем критерия. Это не памятка: там речь про запуск,
    а здесь — про значения, которые судья может вернуть.
@@ -664,7 +611,6 @@ input[type='file']::file-selector-button:hover { background: var(--ink-500); }
   font-size: 12px; font-weight: 500; color: var(--text);
   margin-bottom: 4px;
 }
-.popover-empty { padding: 14px 10px; font-size: 12px; color: var(--muted-dim); line-height: 1.5; }
 .popover-item {
   display: flex; align-items: center; justify-content: space-between;
   gap: 10px; width: 100%;
@@ -676,29 +622,6 @@ input[type='file']::file-selector-button:hover { background: var(--ink-500); }
 }
 .popover-item:hover { background: var(--ink-600); }
 /* ---------------------------------------------------------------- topbar */
-.topbar {
-  display: flex; align-items: center; gap: 16px;
-  padding: 14px 30px;
-  /* Opaque on purpose: the top strip is a control surface, not a window.
-     Same colour it had before the chrome experiment. */
-  background: var(--surface-sidebar);
-  border-bottom: 1px solid var(--edge-soft);
-  position: sticky; top: 0; z-index: 20;
-}
-.search-box {
-  flex: 1; max-width: 520px;
-  display: flex; align-items: center; gap: 10px;
-  padding: 9px 12px;
-  border: 1px solid var(--edge); border-radius: 9px;
-  background: var(--ink-800);
-  color: var(--muted-dim); font-size: 13px;
-}
-.search-box input {
-  flex: 1; border: 0; outline: none; background: transparent;
-  color: var(--text); font-family: inherit; font-size: 13px;
-}
-.search-box input::placeholder { color: var(--muted-dim); }
-.topbar-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .icon-btn {
   width: 34px; height: 34px;
   display: grid; place-items: center;
@@ -708,10 +631,6 @@ input[type='file']::file-selector-button:hover { background: var(--ink-500); }
   transition: color 140ms var(--ease), background 140ms var(--ease);
 }
 .icon-btn:hover { color: var(--text); background: var(--ink-600); }
-.icon-btn .dot {
-  position: absolute; top: 7px; right: 8px;
-  width: 5px; height: 5px; border-radius: 50%; background: var(--accent);
-}
 .avatar {
   width: 34px; height: 34px; border-radius: 50%;
   display: grid; place-items: center;
@@ -869,12 +788,7 @@ input[type='file']::file-selector-button:hover { background: var(--ink-500); }
   border-top: 1px solid var(--edge-soft);
   font-family: var(--font-mono); font-size: 10px; color: var(--muted-dim);
 }
-.bar-note {
-  margin-top: 8px; font-size: 11px; color: var(--muted-dim); line-height: 1.5;
-}
 
-/* ---------------------------------------------------------------- session score */
-.score-cell { font-family: var(--font-mono); font-size: 12px; }
 .muted { color: var(--muted); }
 .dim { color: var(--muted-dim); }
 .mono-sm { font-family: var(--font-mono); font-size: 12px; }
@@ -1135,39 +1049,10 @@ hr.sep { border: none; border-top: 1px solid var(--edge-soft); margin: 18px 0; }
 
 
 @media (max-width: 860px) {
-  .shell { grid-template-columns: 1fr; }
-  .sidebar { position: static; height: auto; flex-direction: row; align-items: center; overflow-x: auto; }
-  .nav { flex-direction: row; }
-  .nav-label, .brand-sub { display: none; }
+  .brand-sub { display: none; }
   .main { padding: 18px; }
 }
 
-/* ---------------------------------------------------------------- print report */
-.report-page {
-  background: var(--paper); color: var(--paper-ink);
-  min-height: 100vh; padding: 48px 56px 80px;
-  font-family: var(--font-body);
-}
-.report-page h1 { font-size: 30px; letter-spacing: -0.03em; }
-.report-page h2 { font-size: 16px; margin: 34px 0 12px; }
-.report-page .meta { color: #6b6257; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
-.report-page table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.report-page th {
-  text-align: left; font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase;
-  color: #7a736a; padding: 8px 10px; border-bottom: 1.5px solid #d9d2c6;
-}
-.report-page td { padding: 9px 10px; border-bottom: 1px solid #e6e0d5; }
-.report-page .note {
-  background: #efe9dd; border-left: 3px solid #A0560D;
-  padding: 12px 16px; border-radius: 0 8px 8px 0; font-size: 12.5px; color: #4a443c;
-}
-.report-page .num { font-family: var(--font-mono); text-align: right; }
-
-/* Language switcher: the code sits next to the icon, so the current language is
-   readable without opening the menu. */
-.lang-btn { width: auto; gap: 6px; padding: 0 9px; display: flex; }
-.lang-code { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; }
-.popover-item.is-current { color: var(--accent); }
 @media (max-width: 860px) {
   .skel-grid-2-1, .skel-grid-1-2 { grid-template-columns: 1fr; }
   .skel-tr { grid-template-columns: 100px 60px 1fr 40px; }
@@ -1176,7 +1061,6 @@ hr.sep { border: none; border-top: 1px solid var(--edge-soft); margin: 18px 0; }
 
 @media print {
   body::before { display: none; }
-  .report-page { padding: 0; }
   .no-print { display: none !important; }
 }
 

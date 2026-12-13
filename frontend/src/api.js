@@ -1,26 +1,8 @@
 // Thin API client. Keeping fetch calls here means the UI never builds a URL.
 
-let csrf = ''
+import { DICT } from './i18n.js'
 
-/**
- * Перевод строки, пришедшей с бэкенда.
- *
- * Импортировать DICT из i18n.js здесь НЕЛЬЗЯ: api.js грузится раньше, чем
- * i18n.js успевает выполнить `export const I18nContext = createContext(…)`,
- * и приложение падало с «createContext is not defined» — то есть ломался не
- * текст ошибки, а весь вход в систему. Словарь получаем лениво, уже во время
- * вызова, когда модуль точно инициализирован.
- */
-function tr(text) {
-  if (typeof text !== 'string' || !text) return text
-  const lang = localStorage.getItem('cybra:lang') || 'ru'
-  // Динамический импорт синхронным быть не может, поэтому словарь берём из
-  // глобального реестра, который кладёт туда i18n.js при загрузке.
-  const dict = globalThis.__CYBRA_DICT__
-  if (!dict) return text
-  const table = dict[lang]
-  return (table && table[text]) || text
-}
+let csrf = ''
 
 export function setCsrf(token) {
   csrf = token || ''
@@ -63,13 +45,9 @@ async function request(path, { method = 'GET', body, form } = {}) {
         : Array.isArray(detail)
           ? detail.map((item) => item.msg || JSON.stringify(item)).join('; ')
           : `HTTP ${response.status}`
-    // Бэкенд отдаёт текст ошибки по-русски ('Неверный email или пароль').
-    // Раньше он попадал в интерфейс как есть, поэтому в английском режиме
-    // ошибки входа и работы с эндпоинтами оставались русскими. Переводим
-    // здешним t(), а не тем, что в контексте React: api.js — не компонент,
-    // и хук тут недоступен. Перевод берётся из того же словаря и того же
-    // localStorage, поэтому результат совпадает с интерфейсом.
-    throw new ApiError(tr(raw), response.status)
+    // I18nProvider обновляет lang даже при недоступном localStorage.
+    const lang = document.documentElement.lang
+    throw new ApiError(DICT[lang]?.[raw] ?? raw, response.status)
   }
   return payload
 }
@@ -104,8 +82,6 @@ export const api = {
   // endpoints & targets
   endpoints: () => request('/endpoints'),
   createEndpoint: (payload) => request('/endpoints', { method: 'POST', body: payload }),
-  updateEndpoint: (id, payload) => request(`/endpoints/${id}`, { method: 'PUT', body: payload }),
-  deleteEndpoint: (id) => request(`/endpoints/${id}`, { method: 'DELETE' }),
   probeEndpoint: (id) => request(`/endpoints/${id}/probe`, { method: 'POST' }),
 
   targets: () => request('/targets'),
@@ -125,8 +101,6 @@ export const api = {
     })
   },
   cases: (versionId) => request(`/datasets/${versionId}/cases`),
-  forkVersion: (versionId, payload = {}) =>
-    request(`/datasets/${versionId}/fork`, { method: 'POST', body: payload }),
   updateCase: (versionId, caseId, payload) =>
     request(`/datasets/${versionId}/cases/${caseId}`, { method: 'PUT', body: payload }),
   diffVersions: (left, right) => request(`/datasets/diff?left=${left}&right=${right}`),
@@ -138,7 +112,6 @@ export const api = {
   cancelRun: (id) => request(`/runs/${id}/cancel`, { method: 'POST' }),
   runProgress: (id) => request(`/runs/${id}/progress`),
   runFindings: (id, params = {}) => request(`/runs/${id}/findings${query(params)}`),
-  runReport: (id, fmt = 'json') => request(`/runs/${id}/report${query({ fmt })}`),
   // Базовый критерий вердикта: приходит с сервера, чтобы текст промта не
   // существовал в двух копиях. Язык — параметр: интерфейс переключается
   // мгновенно, и заготовка промта должна меняться вместе с ним.

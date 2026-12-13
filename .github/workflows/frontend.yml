@@ -261,33 +261,8 @@ jobs:
         run: pip install pyyaml jinja2
       - name: Границы сервисов
         run: python scripts/check_repo_structure.py
-      - name: nginx.conf — обязательные директивы
-        run: |
-          fail=0
-          # Двойные кавычки, а не одинарные: $backend_upstream — это имя
-          # переменной nginx, которую надо искать буквально. В одинарных
-          # кавычках shell её не раскрывает (что нам и нужно), но
-          # actionlint справедливо предупреждает, что такое сочетание
-          # легко прочитать неверно. Комментарий фиксирует намерение.
-          for needle in \
-            "proxy_pass http://\$backend_upstream" \
-            "try_files \$uri \$uri/ /index.html" \
-            "listen 8080" \
-            "resolver 127.0.0.11"; do
-            if grep -qF "$needle" frontend/nginx.conf; then
-              echo "  ok   $needle"
-            else
-              echo "  FAIL отсутствует: $needle"; fail=1
-            fi
-          done
-          test "$fail" -eq 0
-      - name: nginx.conf — баланс скобок
-        # Незакрытая директива — самая частая причина «nginx не стартует».
-        run: |
-          opens=$(grep -o '{' frontend/nginx.conf | wc -l)
-          closes=$(grep -o '}' frontend/nginx.conf | wc -l)
-          echo "скобок открыто: $opens, закрыто: $closes"
-          test "$opens" -eq "$closes"
+      - name: nginx — директивы и баланс скобок
+        run: sh frontend/check-nginx.sh
       - name: Dockerfile фронта
         run: |
           grep -q 'FROM node:22-alpine' frontend/Dockerfile

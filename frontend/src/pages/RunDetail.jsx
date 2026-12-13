@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
+import { summarizeSteps } from '../runSummary.js'
 import {
-  Banner, Empty, ErrorBox, MetricTile, Meter, StatusPill, formatDate, pct,
+  Banner, Empty, ErrorBox, MetricTile, Meter, StatusPill, formatDate,
 } from '../components'
 import { BlockSkeleton, PageSkeleton } from '../components/Skeletons'
 import { useApi, usePoll } from '../hooks'
@@ -113,24 +114,8 @@ export default function RunDetail() {
       )
     : null
   const steps = data.steps || []
-  const totals = steps.reduce(
-    (acc, step) => {
-      const counts = step.counts || {}
-      acc.pass += counts.PASS || 0
-      acc.fail += counts.FAIL || 0
-      acc.error += (counts.ERROR || 0) + (counts.UNSCORED || 0) + (counts.SKIPPED || 0)
-      return acc
-    },
-    { pass: 0, fail: 0, error: 0 },
-  )
+  const { models, totals } = summarizeSteps(steps)
   const total = totals.pass + totals.fail
-  const models = [...new Set(steps.map((step) => step.model_label))]
-
-  const stepsByModel = models.map((model) => ({
-    model,
-    steps: steps.filter((step) => step.model_label === model),
-  }))
-
   return (
     <div className="fade-in">
       <div className="page-head">
@@ -230,7 +215,7 @@ export default function RunDetail() {
         <Empty>{t("Результаты ещё не импортированы. Нажмите «Обновить».")}</Empty>
       ) : null}
 
-      {stepsByModel.map(({ model, steps: modelSteps }) => (
+      {models.map(({ model, steps: modelSteps }) => (
         <div className="card" key={model}>
           <div className="card-head">
             <h2>{model}</h2>

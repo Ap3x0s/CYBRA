@@ -229,24 +229,7 @@ frontend:iac:
     - apk add --no-cache py3-yaml
   script:
     - mkdir -p "$SECURITY_REPORTS"
-    - echo "--- nginx.conf — обязательные директивы ---"
-    - |
-      fail=0
-      for needle in 'proxy_pass http://$backend_upstream' 'try_files $uri $uri/ /index.html' 'listen 8080'; do
-        if grep -qF "$needle" "$FRONTEND_DIR/nginx.conf"; then
-          echo "  ok   $needle"
-        else
-          echo "  FAIL отсутствует: $needle"; fail=1
-        fi
-      done
-      [ "$fail" -eq 0 ]
-    - |
-      echo "--- nginx.conf: типичные ошибки ---"
-      # Незакрытая директива — самая частая причина «nginx не стартует».
-      opens=$(grep -o '{' "$FRONTEND_DIR/nginx.conf" | wc -l)
-      closes=$(grep -o '}' "$FRONTEND_DIR/nginx.conf" | wc -l)
-      echo "  скобок открыто: $opens, закрыто: $closes"
-      test "$opens" -eq "$closes"
+    - sh "$FRONTEND_DIR/check-nginx.sh"
     - |
       echo "--- TLS: шаблоны и точка входа ---"
       fail=0
